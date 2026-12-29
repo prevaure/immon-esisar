@@ -1,0 +1,14 @@
+@startuml
+skinparam style strictuml
+title "Modification dynamique des liens"
+
+participant "Admin" as AD
+participant "S01" as S1
+participant "Réseau" as NET
+
+AD -> S1 : Couper lien vers S03 / Créer lien vers S04
+activate S1
+S1 -> S1 : Recalcul des plus courts chemins
+S1 -[#orange]> NET : LINK_UPDATE (26) [BROADCAST]
+deactivate S1
+@enduml

@@ -1,0 +1,17 @@
+@startuml
+skinparam style strictuml
+title "Consultation de l'annuaire réseau"
+
+actor "Utilisateur" as U
+participant "Client A" as CA
+participant "S01" as S1
+
+U -> CA : "Quels sont les clients accessibles ?"
+activate CA
+CA -> S1 : ASK_CLIENTS (Message 2)
+activate S1
+S1 -> CA : Liste des IDs (C1, C2, X, Y...) à partir de la table de routage
+deactivate S1
+CA -> U : Affiche la liste des destinataires
+deactivate CA
+@enduml

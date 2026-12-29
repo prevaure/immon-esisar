@@ -1,0 +1,20 @@
+@startuml
+skinparam style strictuml
+title "Erreur : Détection de corruption (bit de parité)"
+
+participant "S02" as S2
+participant "Client X" as CX
+actor "Utilisateur X" as UX
+
+activate S2
+S2 -> CX : DISTRIBUTE_MSG (Binaire)
+deactivate S2
+
+activate CX
+CX -> CX : Calcul de la parité reçue
+Note right of CX : Parité reçue != Parité calculée
+CX -> UX : "Alerte : Risque de corruption de données"
+CX -> CX : Décompression LZ78 (Tentative)
+CX -> UX : Affiche les données (avec avertissement)
+deactivate CX
+@enduml

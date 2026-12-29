@@ -1,0 +1,21 @@
+@startuml
+skinparam style strictuml
+title "Erreur : destinataire inconnu ou injoignable"
+
+actor "Utilisateur" as U
+participant "Client A" as CA
+participant "S01" as S1
+
+U -> CA : Envoi message vers "Client inconnu / mort"
+activate CA
+CA -> S1 : SEND_MSG (Binaire)
+deactivate CA
+
+activate S1
+S1 -> S1 : Recherche dans table de routage
+Note right of S1 : Destinataire non trouvé / qui ne répond pas
+S1 -[#red]> CA : UNKNOWN_DST (Erreur 23)
+deactivate S1
+
+CA -> U : Affichage : "Erreur : Destinataire injoignable"
+@enduml

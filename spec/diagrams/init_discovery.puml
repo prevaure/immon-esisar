@@ -1,0 +1,27 @@
+@startuml
+skinparam style strictuml
+title "Diagramme d'initialisation et découverte réseau (S01 et S02)"
+
+participant "Admin" as AD
+participant "S01" as S1
+participant "S02" as S2
+
+AD -> S1 : Lancement + Table initiale
+AD -> S2 : Lancement + Table initiale
+AD -> S1 : "Tout est OK" (Signal départ)
+AD -> S2 : "Tout est OK" (Signal départ)
+
+activate S1
+S1 -> S2 : HELLO_DISCOVERY
+deactivate S1
+
+activate S2
+S2 -> S2 : Mise à jour table de routage
+S2 -> S1 : HELLO_DISCOVERY
+deactivate S2
+
+activate S1
+S1 -> S1 : Mise à jour table de routage
+deactivate S1
+
+@enduml

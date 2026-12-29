@@ -1,0 +1,18 @@
+@startuml
+skinparam style strictuml
+title "Détection de mort / timeout et propagation"
+
+box "Zone S01" #LightBlue
+    participant "S01" as S1
+    participant "Client A" as CA
+end box
+participant "Réseau" as NET
+
+activate S1
+S1 -> CA : ASK_ALIVE (Message 22)
+Note over CA : Client buggé ou déconnecté
+... Attente Timeout ...
+S1 -> S1 : Marquage "Dead"
+S1 -[#red]> NET : DEAD_CLIENT (24) [BROADCAST]
+deactivate S1
+@enduml

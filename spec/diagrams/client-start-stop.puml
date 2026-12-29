@@ -1,0 +1,23 @@
+@startuml
+skinparam style strictuml
+title "Gestion dynamique : connexion et arrêt de client (Handshake)"
+participant "Nouveau Client" as C1
+participant "Serveur S01" as S1
+participant "Réseau (Serveurs voisins)" as NET
+
+== Connexion d'un client (Attribution dynamique) ==
+activate C1
+C1 -> S1 : IS_ALIVE (Payload: "REQ_ID")
+activate S1
+S1 -> S1 : Calcule ID disponible (ex: S01:C1)
+S1 -> C1 : IS_ALIVE (Payload: "ID:...")
+S1 -[#green]> NET : NEW_CLIENT (Payload: ID) [BROADCAST]
+deactivate S1
+
+== Arrêt d'un client ==
+C1 -> S1 : Fermeture de la socket (Déconnexion / Stop)
+destroy C1
+activate S1
+S1 -[#red]> NET : DEAD_CLIENT (Payload: ID_Mort) [BROADCAST]
+deactivate S1
+@enduml

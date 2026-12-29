@@ -1,0 +1,21 @@
+@startuml
+skinparam style strictuml
+title "Propagation de mise à jour topologique (ex: NEW_CLIENT)"
+
+participant "S01 (Emetteur)" as S1
+participant "S02 (Voisin)" as S2
+participant "Sx (Reste du réseau)" as Sx
+
+activate S1
+S1 -[#orange]> S2 : NEW_CLIENT [BROADCAST]
+deactivate S1
+
+activate S2
+S2 -> S2 : Mise à jour table locale
+S2 -[#orange]> Sx : NEW_CLIENT [BROADCAST] (Relais direct)
+deactivate S2
+
+activate Sx
+Sx -> Sx : Mise à jour table locale
+deactivate Sx
+@enduml

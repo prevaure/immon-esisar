@@ -1,0 +1,122 @@
+= Projet IMMON - Guide d'Utilisation
+Groupe 1 - Aurélien PREVOT / Carlos BAZALDUA
+
+== 1. Introduction
+Bienvenue dans le guide d'utilisation du projet **IMMON**. Ce document a pour but de vous accompagner dans l'installation, le lancement et l'utilisation des différents composants du système : l'application d'administration, les serveurs de routage et les clients de messagerie.
+
+IMMON est une plateforme de messagerie réseau simulant un réseau maillé de serveurs permettant l'échange de messages compressés et sécurisés entre clients.
+
+== 2. Installation et Lancement
+
+=== 2.1. Prérequis
+* **Java JDK 11** ou supérieur.
+* **Maven** (pour la compilation).
+
+=== 2.2. Compilation
+Pour compiler le projet et générer l'exécutable, ouvrez un terminal dans le dossier `code/java/immon` et exécutez la commande suivante :
+
+[source, bash]
+----
+mvn clean package
+----
+
+Cela générera un fichier JAR dans le dossier `target/`, nommé `immon-1.0-SNAPSHOT-jar-with-dependencies.jar`.
+
+=== 2.3. Lancement de la console admin
+La console d'administration est le point d'entrée principal. Elle permet de piloter l'ensemble du réseau depuis une interface unique.
+
+Pour la lancer :
+[source, bash]
+----
+java -jar target/immon-1.0-SNAPSHOT-jar-with-dependencies.jar
+----
+
+== 3. Utilisation de la Console admin
+
+L'interface d'administration se compose d'une zone de log (console) et de plusieurs boutons d'action en haut et en bas.
+
+=== 3.1. Création d'un serveur
+1. Cliquez sur **1. Créer serveur**.
+2. Saisissez un **ID** (ex: `1` pour le serveur S1).
+3. Saisissez un **Port d'écoute** (ex: `8081`).
+4. Une fenêtre "Serveur" s'ouvre, affichant les logs spécifiques à ce nœud.
+
+=== 3.2. Interconnexion de serveurs
+Pour que les messages circulent entre différents serveurs, il faut créer des liens :
+
+1. Cliquez sur **Relier serveurs**.
+2. Saisissez l'**ID du serveur source** (celui qui initie la connexion).
+3. Saisissez l'**IP du serveur cible** (généralement `localhost` ou `127.0.0.1` pour des tests locaux).
+4. Saisissez le **Port du serveur cible**.
+
+=== 3.3. Gestion des clients
+* **Lancer un client** : Cliquez sur **3. Lancer client**, puis renseignez l'IP et le port du serveur auquel il doit se rattacher. Une interface client s'ouvre alors. L'ID du client est alloué dynamiquement : un maximum de 4 clients par serveur est supporté.
+* **Arrêter un client** : Cliquez sur **4. Arrêter client**, renseignez l'ID du serveur (ex: `1` pour S1) et le numéro du client (1 à 4) pour fermer proprement sa session.
+
+=== 3.4. Actions de maintenance
+* **Arrêter un serveur** : Ferme un serveur spécifique et met à jour les tables de routage des voisins.
+* **Tout arrêter** : Coupe instantanément l'ensemble du réseau (clients et serveurs).
+* **Couper un lien** : Simule une rupture réseau entre deux serveurs.
+
+=== 3.5. Visualisation de la topologie
+Cliquez sur le bouton violet **Visualiser topologie** en bas de la fenêtre. Une fenêtre graphique s'ouvre, affichant :
+
+* Les **Serveurs** (en bleu).
+* Les **Clients** (en vert).
+* Les **Liens** actifs entre les nœuds.
+
+== 4. Utilisation du Client de messagerie
+
+Chaque fenêtre client représente un utilisateur final connecté au réseau.
+
+=== 4.1. Interface
+* **En-tête** : Affiche l'ID attribué dynamiquement (ex: `S1:C1`).
+* **Zone de discussion** : Affiche les messages reçus et les logs.
+* **Champs Destinataire** : 
+** **Srv** : ID du serveur de destination (ex: `1` pour S1).
+** **Cli** : Numéro du client de destination (ex: `1` pour C1).
+* **Champ Msg** : Saisissez votre texte.
+* **Bouton Envoyer** : Expédie le message au destinataire.
+* **Bouton ASK_CLIENTS** : Envoie une requête au réseau pour récupérer la liste de tous les clients actuellement connectés et joignables.
+
+=== 4.2. Envoi d'un message
+1. Saisissez l'ID du serveur (Srv) et du client (Cli) destinataires.
+2. Tapez votre message dans le champ "Msg".
+3. Appuyez sur **Envoyer**.
+4. Si le message est acheminé avec succès, un accusé de réception (ACK) contenant votre message original apparaît dans vos logs (ex: `Moi -> S1:C1 : Bonjour`).
+
+== 5. Utilisation de l'interface serveur
+
+Chaque serveur démarré possède sa propre fenêtre de monitoring.
+
+=== 5.1. Logs de routage
+La zone centrale affiche en temps réel :
+
+* Les connexions de nouveaux clients ou serveurs.
+* Les messages routés ("Trame relayée vers le serveur X").
+* Les messages distribués localement ("Trame distribuée au client Y").
+* Les alertes de déconnexion.
+
+=== 5.2. Table de routage
+Cliquez sur **Ouvrir la table de routage** pour consulter l'intelligence du nœud :
+
+* **Destination** : L'ID du nœud cible.
+* **Passerelle (Via)** : Le prochain saut pour atteindre la destination.
+* **Coût** : La distance (nombre de sauts). Un coût de `0` indique un client local.
+
+== 6. Fonctionnalités techniques
+
+=== 6.1. Compression LZ78
+Tous les messages utilisateur sont compressés automatiquement avant l'envoi. Cela permet de réduire la taille des trames binaires circulant sur le réseau. La décompression est transparente pour l'utilisateur.
+
+=== 6.2. Contrôle d'intégrité
+Le système ajoute un bit de parité à chaque trame. Si une corruption de donnée est détectée lors du transport (simulation), le client récepteur affichera un message d'avertissement : "Attention : Risque de corruption de données".
+
+=== 6.3. Routage dynamique
+Le réseau calcule automatiquement le chemin le plus court pour chaque message. Si un serveur ou un client tombe en panne, les tables de routage se mettent à jour dynamiquement pour trouver des chemins alternatifs (mécanisme de *Self-Healing*).
+
+== 7. Dépannage
+* **Le client ne se connecte pas** : Vérifiez que le serveur est bien démarré et que le port est correct. Assurez-vous que le serveur n'a pas déjà atteint sa limite de 4 clients.
+* **Message "UNKNOWN_DST"** : Le destinataire n'est plus connecté ou aucune route n'existe vers lui. Rafraîchissez la liste des clients.
+* **La visualisation est vide** : Assurez-vous d'avoir démarré au moins un serveur avant d'ouvrir le visualiseur.
+.

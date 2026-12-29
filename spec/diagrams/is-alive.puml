@@ -1,0 +1,17 @@
+@startuml
+skinparam style strictuml
+
+title "Diagramme d'échange Serveur/Client/Serveur vérifiant si un client est Alive"
+
+participant "Client A" as CA
+participant "Serveur S01" as S1
+
+activate S1
+S1 -> CA : ASK_ALIVE
+deactivate S1
+
+activate CA
+CA -> S1 : IS_ALIVE
+deactivate CA
+
+@enduml

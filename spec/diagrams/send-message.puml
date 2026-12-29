@@ -1,0 +1,35 @@
+@startuml
+skinparam style strictuml
+title "Routage, sélection du chemin et Accusé de Réception (ACK)"
+
+box "Sous-réseau S01" #LightBlue
+    participant "Client A" as CA
+    participant "S01" as S1
+end box
+box "Nœud" #LightGray
+    participant "S02" as S2
+end box
+box "Sous-réseau S03" #LightGreen
+    participant "S03" as S3
+    participant "Client X" as CX
+end box
+
+activate CA
+CA -> S1 : SEND_MSG (0)
+activate S1
+S1 -> S1 : Calcul plus court chemin vers CX
+S1 -[#blue]> S2 : ROUTE_FRAME (21)
+S1 -[#green]> CA : MSG_ACK (29)
+deactivate CA
+
+activate S2
+S2 -> S2 : Analyse table
+S2 -[#blue]> S3 : ROUTE_FRAME (21)
+deactivate S2
+
+activate S3
+S3 -> CX : DISTRIBUTE_MSG (20)
+deactivate S3
+
+note over CA, CX : L'accusé (MSG_ACK) est envoyé par le PREMIER routeur ayant trouvé une route valide.
+@enduml

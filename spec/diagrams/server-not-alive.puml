@@ -1,0 +1,17 @@
+@startuml
+skinparam style strictuml
+title "Diagramme de surveillance serveur à serveur"
+
+participant "Serveur S01" as S1
+participant "Serveur S02" as S2
+
+activate S1
+S1 -> S2 : ASK_ALIVE (22)
+deactivate S1
+
+activate S2
+S2 -> S1 : IS_ALIVE (1)
+deactivate S2
+
+note right of S1 : Si pas de réponse, S01 déclenchera\nun DEAD_SERVER (28) pour S02
+@enduml

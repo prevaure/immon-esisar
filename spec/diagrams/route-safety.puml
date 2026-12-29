@@ -1,0 +1,21 @@
+@startuml
+skinparam style strictuml
+title "Sécurisation des routes"
+
+participant "S04" as S4
+participant "S01" as S1
+participant "S02" as S2
+
+note over S4, S2 : Contexte : S01 passe par S02 pour joindre S03.\nS04 passe par S01 pour joindre S03.
+activate S4
+S4 -[#red]> S1 : DEAD_SERVER (S03 est mort !)
+deactivate S4
+
+activate S1
+S1 -> S1 : Vérifie sa route vers S03
+note right of S1 : Le Next-Hop pour S03 est S02, PAS S04.\nL'alerte est donc ignorée.
+
+S1 -[#green]> S4 : NEW_CLIENT (S03)
+note left of S1 : S01 propose immédiatement sa\nroute de secours (via S02) à S04 !
+deactivate S1
+@enduml

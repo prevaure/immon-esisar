@@ -1,0 +1,138 @@
+@startuml
+package tp1.g1.immon.core {
+    class Frame {
+        - MessageType type
+        - int idSource
+        - int idDest
+        - String payload
+        + String toBinaryString()
+        + {static} Frame parseFrame(String raw)
+    }
+
+    enum MessageType {
+        SEND_MESSAGE
+        IS_ALIVE
+        ASK_CLIENTS
+        DISTRIBUTE_MSG
+        ROUTE_FRAME
+        ASK_ALIVE
+        UNKNOWN_DST
+        DEAD_CLIENT
+        NEW_CLIENT
+        LINK_UPDATE
+        HELLO_DISCOVERY
+        DEAD_SERVER
+        MSG_ACK
+        + int getId()
+        + {static} MessageType fromId(int id)
+    }
+
+    class LZ78 {
+        + {static} String compress(String input)
+        + {static} String decompress(String input)
+    }
+
+    class Utils {
+        + {static} String toBinaryString(int value, int length)
+        + {static} char calculateParity(String data)
+        + {static} int encodeId(int srv, int cli)
+        + {static} String formatId(int id)
+    }
+}
+
+package tp1.g1.immon.network {
+    class Connection {
+        - Socket socket
+        - BufferedReader in
+        - PrintWriter out
+        + void send(Frame frame)
+        + Frame receive()
+        + String receiveRaw()
+        + void close()
+    }
+
+    class RoutingTable {
+        - int myId
+        - List<RouteEntry> routes
+        + boolean updateRoute(int dest, int next, int cost)
+        + int getNextHop(int dest)
+        + List<Integer> invalidateRoutesVia(int node)
+    }
+}
+
+package tp1.g1.immon.server {
+    class ServerNode {
+        - int serverId
+        - int encodedServerId
+        - RoutingTable routingTable
+        - Map<Integer, Connection> neighborConnections
+        + void start()
+        + void stop()
+        + void connectToNeighbor(String ip, int port)
+        - void processFrame(Frame f, int peer, Connection c)
+    }
+
+    class ServerUI {
+        - ServerNode server
+        + void log(String msg, boolean err)
+    }
+
+    class KeepAliveTask implements Runnable {
+        - ServerNode node
+    }
+}
+
+package tp1.g1.immon.client {
+    class ClientApp {
+        - int myClientId
+        - Connection connection
+        - ClientUI ui
+        + void sendMessage(int dest, String text)
+        + void askForClients()
+    }
+
+    class ClientUI {
+        - ClientApp app
+        + void setId(int id)
+        + void displayMessage(int src, String text)
+    }
+}
+
+package tp1.g1.immon.admin {
+    class AdminApp {
+        - Map<Integer, ServerNode> servers
+        - List<ClientUI> activeClients
+    }
+
+    class NetworkVisualizer {
+        - Map<Integer, ServerNode> localServers
+    }
+}
+
+package tp1.g1.immon.tester {
+    class TesterUI {
+        - Connection currentConnection
+        + void sendFrame()
+    }
+}
+
+' Relations
+ServerNode *-- RoutingTable
+ServerNode o-- Connection
+ServerNode --> ServerUI
+KeepAliveTask --> ServerNode
+
+ClientApp o-- Connection
+ClientApp --> ClientUI
+ClientUI --> ClientApp
+
+AdminApp o-- ServerNode
+AdminApp o-- ClientUI
+AdminApp ..> NetworkVisualizer
+
+Frame --> MessageType
+ServerNode ..> Frame
+ClientApp ..> Frame
+TesterUI ..> Frame
+
+@enduml

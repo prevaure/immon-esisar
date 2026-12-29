@@ -1,0 +1,539 @@
+= Projet IMMON - IN363 - Dossier de spécifications
+Groupe 1 - Aurélien PREVOT / Carlos BAZALDUA
+
+== 1. Introduction
+L'objectif de ce document est de spécifier le projet IMMON, notamment en listant de façon exhaustive les messages, en réalisant les diagrammes d'échange et écrivant le pseudocode correspondant. +
+N.B. : Les diagrammes d'échange ont été réalisés en PlantUML.
+
+== 2. Liste des messages
+
+*N.B. :*
+
+1. La mention *[DIRECT]* indique que le destinataire applicable est un client ou un serveur directement connecté (i.e., il n'est pas nécessaire de faire transiter la trame par un autre serveur).
+
+2. Les messages dont l'émetteur est *ADMIN* n'étant pas des messages réseau, ils ne seront pas listés ici. En effet, pour la création d'un client par exemple, même si l'ADMIN en est à l'origine, c'est le serveur qui s'occupe de prévenir les autres serveurs.
+
+[cols="1,1,2,4,5", options="header"]
+|===
+| ID
+| Émetteur
+| Destinataire
+| Type de Message
+| Description
+
+| 0
+| Client
+| Client
+| `SEND_MESSAGE`
+| Message contenant des données utilisateur (*DU*) transmis par un client pour un autre client.
+
+| 1
+| Client/Serveur
+| Serveur *[DIRECT]*
+| `IS_ALIVE`
+| Message envoyé par un client/serveur vers un/le serveur *auquel il est connecté* en réponse à une demande de ce dernier afin d'indiquer qu'il est toujours connecté. Lors d'une connexion initiale (handshake), soit lorsque le payload `REQ_ID` est spécifié, il sert à demander l'attribution d'un ID client. Le serveur répond alors avec ce même message, contenant le payload `ID:xx`. En cas de refus (serveur plein), le serveur répond avec un message `DEAD_CLIENT` (24) contenant le payload `FULL`.
+
+| 2
+| Client
+| Serveur *[DIRECT]*
+| `ASK_CLIENTS`
+| Message envoyé par un client vers le serveur *auquel il est connecté* demandant la liste de tous les nœuds (clients / serveurs) accessibles.
+
+| 20
+| Serveur
+| Client *[DIRECT]*
+| `DISTRIBUTE_MSG`
+| Message envoyé par un serveur vers un client *qui y est connecté* contenant les données dont il est destinataire transmises par un autre client.
+
+| 21
+| Serveur
+| Serveur *[DIRECT]*
+| `ROUTE_FRAME`
+| Message envoyé par un serveur vers un serveur *avec lequel il est interconnecté* lorsqu'il souhaite router une trame dont le chemin vers le destinataire final (*Client/Serveur*) pointe vers ce dernier.
+
+| 22
+| Serveur
+| Client/Serveur *[DIRECT]*
+| `ASK_ALIVE`
+| Message envoyé par un serveur vers un client / serveur *qui y est connecté* pour demander à ce dernier de répondre par un message `IS_ALIVE`, s'assurant ainsi que la connexion est toujours vivante.
+
+| 23
+| Serveur
+| Client *[DIRECT]*
+| `UNKNOWN_DST`
+| Message envoyé par un serveur vers un client *qui y est connecté* lorsqu'un client destinataire est inconnu ou bien qu'il a été signalé injoignable.
+
+| 24
+| Serveur
+| Serveurs *[BROADCAST]*
+| `DEAD_CLIENT`
+| Message diffusé par un serveur vers tous les serveurs comme quoi l'un de ses clients n'a pas répondu à son message `ASK_ALIVE`, présumant ainsi de la mort de sa connexion et donc de l'indisponibilité de ce dernier.
+
+| 25
+| Serveur
+| Serveurs *[BROADCAST]*
+| `NEW_CLIENT`
+| Message diffusé par un serveur vers tous les serveurs comme quoi un nouveau client y est connecté, permettant ainsi la mise à jour des tables de routage individuelles. Ce message est également utilisé en cas de "dead node" pour proposer une route alternative.
+
+| 26
+| Serveur
+| Serveurs *[BROADCAST]*
+| `LINK_UPDATE`
+| Message diffusé par un serveur vers tous les serveurs indiquant l'édition de l'un de ses liens d'interconnexion avec un serveur, permettant l'édition des tables de routage individuelles.
+
+| 27
+| Serveur
+| Serveur *[DIRECT]*
+| `HELLO_DISCOVERY`
+| Message envoyé par un serveur vers un serveur *auquel il est connecté directement* lors de sa première connexion, lui indiquant son existence et partageant sa table de routage individuelle (qui contient clients et serveurs).
+
+| 28
+| Serveur
+| Serveurs *[BROADCAST]*
+| `DEAD_SERVER`
+| Message diffusé par un serveur lorsqu'un serveur voisin n'a pas répondu à un ASK_ALIVE (22), signalant une rupture de lien ou une panne du nœud.
+
+| 29
+| Serveur
+| Client *[DIRECT]*
+| MSG_ACK
+| Accusé de réception généré par le premier routeur (serveur) ayant trouvé une route valide ou distribué le message `SEND_MESSAGE` (0).
+
+|===
+
+== 3. Requirements
+
+L'objectif de cette section est de lister succinctement les différents requirements identifiés pour le bon fonctionnement du système.
+
+=== 3.1. Administration et Configuration
+
+[#REQ_CONF_01]
+[NOTE]
+.Exigence de configuration
+====
+**REQ_CONF_01** : L'admin doit permettre de lancer le programme serveur.
+====
+
+[#REQ_CONF_02]
+[NOTE]
+.Exigence de configuration
+====
+**REQ_CONF_02** : L'admin doit permettre de connecter les serveurs qu'il administre avec d'autres serveurs via les tables de routage correspondantes.
+====
+
+[#REQ_CONF_03]
+[NOTE]
+.Exigence de configuration
+====
+**REQ_CONF_03** : L'admin doit pouvoir créer ou arrêter des clients dynamiquement pendant le fonctionnement.
+====
+
+[#REQ_CONF_04]
+[NOTE]
+.Exigence de configuration
+====
+**REQ_CONF_04** : L'admin doit pouvoir éditer les liens des serveurs qu'il administre avec les autres serveurs disponibles sur le réseau pendant le fonctionnement.
+====
+
+[#REQ_CONF_05]
+[NOTE]
+.Exigence d'initialisation
+====
+**REQ_CONF_05** : Chaque serveur doit posséder un identifiant unique (S01 à S32) [cite: 39] et gérer jusqu'à 4 clients dynamiques, dont l'identifiant est attribué dynamiquement à la connexion.
+====
+
+=== 3.2. Format et intégrité des données
+
+[#REQ_DATA_01]
+[NOTE]
+.Exigence de formatage
+====
+**REQ_DATA_01** : Les données utilisateur (*DU*) sont des caractères alphanumériques. Elles doivent être transmises sur le réseau exclusivement sous forme binaire (0 et 1).
+====
+
+[#REQ_DATA_02]
+[NOTE]
+.Exigence de compression
+====
+**REQ_DATA_02** : Les DU doivent être compressées à l'aide de l'algorithme **LZ78** avant l'envoi.
+====
+
+[#REQ_DATA_03]
+[NOTE]
+.Exigence de contrôle d'intégrité
+====
+**REQ_DATA_03** : Un bit global de parité doit être ajouté à la trame. En cas d'erreur détectée lors de la réception du message `SEND_MESSAGE` (0), le client destinataire doit alerter l'utilisateur d'un risque de corruption.
+====
+
+=== 3.3. Routage et Acheminement
+
+[#REQ_ROUT_01]
+[NOTE]
+.Exigence de routing
+====
+**REQ_ROUT_01** : L'acheminement des trames doit se faire par le chemin le plus court. En cas d'équidistance, le serveur possédant le plus petit numéro d'identification est prioritaire.
+====
+
+[#REQ_ROUT_02]
+[NOTE]
+.Exigence d'intégrité de la trame
+====
+**REQ_ROUT_02** : Un serveur effectuant un `ROUTE_FRAME` (21) ne doit en aucun cas modifier la trame qu'il transmet.
+====
+
+[#REQ_ROUT_03]
+[NOTE]
+.Exigence de gestion d'erreur à destination
+====
+**REQ_ROUT_03** : Si un destinataire est inconnu ou injoignable, le serveur doit notifier le client émetteur via le message `UNKNOWN_DST` (23).
+====
+
+[#REQ_ROUT_04]
+[NOTE]
+.Exigence de découverte initiale
+====
+**REQ_ROUT_04** : Dès la réception du signal de lancement de l'Admin , chaque serveur doit initier une phase de découverte avec ses voisins directs via le message `HELLO_DISCOVERY` (27).
+====
+
+[#REQ_ROUT_05]
+[NOTE]
+.Exigence d'échange de topologie
+====
+**REQ_ROUT_05** : Le message `HELLO_DISCOVERY` (27) doit permettre l'échange complet de la connaissance topologique locale (identifiants des serveurs et clients connus) afin de permettre à chaque nœud de construire sa table de routage initiale, ou de la reconstruire en cas de mort d'un nœud.
+====
+
+=== 3.4. Surveillance et Dynamique du Réseau
+
+[#REQ_SERV_01]
+[NOTE]
+.Exigence de monitoring (Keep-alive)
+====
+**REQ_SERV_01** : Le serveur doit vérifier périodiquement si ses voisins (clients et serveurs) sont opérationnels via un message `ASK_ALIVE` (22).
+====
+
+[#REQ_SERV_02]
+[NOTE]
+.Exigence de propagation du statut
+====
+**REQ_SERV_02** : En cas de déconnexion détectée, le serveur doit cesser le routage vers ce nœud et prévenir le reste du réseau via un message `DEAD_CLIENT` (24). À l'inverse, l'arrivée d'un client déclenche un message `NEW_CLIENT` (25).
+====
+
+[#REQ_SERV_03]
+[NOTE]
+.Exigence de surveillance inter-serveurs
+====
+**REQ_SERV_03** : Chaque serveur doit maintenir une surveillance active de ses serveurs voisins via le couple de messages `ASK_ALIVE` (22) et `IS_ALIVE` (1). 
+====
+
+[#REQ_SERV_04]
+[NOTE]
+.Exigence de détection de panne serveur
+====
+**REQ_SERV_04** : En cas d'absence de réponse d'un serveur voisin après un délai défini, le serveur qui a émis la requête doit diffuser un message `DEAD_SERVER` (28) à l'ensemble du réseau pour provoquer une mise à jour des tables de routage et éviter les erreurs de transmission.
+====
+
+[#REQ_SERV_05]
+[NOTE]
+.Exigence de retrait de lien
+====
+**REQ_SERV_05** : À la réception d'un message `DEAD_SERVER` (28) ou `DEAD_CLIENT` (24), chaque serveur doit immédiatement invalider les routes passant par le nœud défaillant dans sa table de routage locale.
+====
+
+=== 3.5. Environnement Technique
+
+[#REQ_SYS_01]
+[NOTE]
+.Exigence de développement
+====
+**REQ_SYS_01** : Les programmes doivent être développés en **Java**. La communication entre les entités doit s'effectuer via le protocole **TCP/IP**.
+====
+
+== 4. Diagrammes d'échange
+
+.Démarrage d'un serveur et envoi HELLO_DISCOVERY
+image::../out/spec/diagrams/init_discovery/init_discovery.png[]
+
+.Création et arrêt d'un client
+image::../out/spec/diagrams/client-start-stop/client-start-stop.png[]
+
+.Envoi d'un message par un client vers un autre client
+image::../out/spec/diagrams/send-message/send-message.png[]
+
+.Echec de l'envoi d'un message d'un client vers un autre client
+image::../out/spec/diagrams/fail-send-message/fail-send-message.png[]
+
+.Récupération par un client de la liste des clients adressables par son serveur
+image::../out/spec/diagrams/get-list-clients/get-list-clients.png[]
+
+.Propagation du message `NEW_CLIENT` à la création
+image::../out/spec/diagrams/new-client/new-client.png[]
+
+.Processus de monitoring de la connexion d'un client à son serveur (cas ALIVE)
+image::../out/spec/diagrams/is-alive/is-alive.png[]
+
+.Processus de monitoring de la connexion d'un client à son serveur (cas DEAD)
+image::../out/spec/diagrams/client-not-alive/client-not-alive.png[]
+
+.Processus de monitoring de la connexion d'un serveur à un serveur voisin
+image::../out/spec/diagrams/server-not-alive/server-not-alive.png[]
+
+.Mécanisme de sécurisation des routes en cas de dead node
+image::../out/spec/diagrams/route-safety/route-safety.png[]
+
+.Cas de réception d'une trame dont les *DU* sont corrompues (bit de parité)
+image::../out/spec/diagrams/corrupted-data/corrupted-data.png[]
+
+.Diffusion de message de mise à jour des liens inter-serveurs
+image::../out/spec/diagrams/update-srv-links/update-srv-links.png[]
+
+== 5. Spécification des trames et des protocoles d'échange
+L'objectif de cette section est de définir la structure binaire des échanges afin d'assurer l'interopérabilité entre les clients et les serveurs.
+
+=== 5.1. Structure de la trame binaire (Format Homogène)
+
+L'ensemble de la communication réseau repose sur l'échange de trames simulées. Chaque "bit" est représenté par un caractère ASCII (un octet réel sur la socket TCP).
+
+Toutes les informations, des en-têtes aux données utilisateur, sont converties en une suite de caractères '0' et '1'.
+
+[cols="2,2,2,4", options="header"]
+|===
+| Champ | Taille (bits simulés) | Taille réelle (Java) | Description
+
+| **SOF**
+| 8
+| 8 bytes
+| Marqueur de début : `01111110`.
+
+| **Type**
+| 8
+| 8 bytes
+| Code du message (0 à 28).
+
+| **ID Source**
+| 8
+| 8 bytes
+| Émetteur.
+
+| **ID Destination**
+| 8
+| 8 bytes
+| Destinataire final.
+
+| **Len Payload**
+| 16
+| 16 bytes
+| Nombre de bits $N$ constituant le Payload.
+
+| **Payload**
+| $N$
+| $N$ bytes
+| DU compressées ou données de contrôle.
+
+| **Bit de Parité**
+| 1
+| 1 byte
+| Parité paire sur toute la trame.
+
+| **EOF**
+| 8
+| 8 bytes
+| Marqueur de fin : `11111111`.
+
+| **TOTAL**
+| **$57 + N$ bits**
+| **$57 + N$ bytes**
+| **Longueur totale de la trame binaire transmise sur la socket TCP.**
+|===
+
+=== 5.2. Détail des champs techniques
+
+==== 5.2.1. Codage des identifiants
+Pour optimiser l'espace et permettre l'adressage des 32 serveurs et de leurs clients respectifs, les identifiants sont codés sur 8 bits: +
+* **Bit 7 à 3** : ID du serveur (permet d'adresser S00 à S31) +
+* **Bits 2 à 0** : ID du client (permet d'adresser 7 clients, limité à 4). +
+* **Formatage textuel** : Les identifiants sont affichés sous la forme `Sx:Cy` (ex: `S1:C1` pour le client 1 du serveur 1).
+
+==== 5.2.2. Payload et compression LZ78
+Le payload contient les Data Utilisateur (DU): +
+1. Le texte alphanumérique saisi par l'utilisateur est compressé via l'algorithme **LZ78**. +
+2. Le dictionnaire et les index résultants sont convertis en une chaîne de "0" et "1". +
+3. Le programme récepteur extrait ces DU en effectuant l'opération inverse (Décompression) après lecture du champ **Len Payload**.
+
+==== 5.2.3. Contrôle d'intégrité
+Conformément à l'exigence **REQ_DATA_03**, un bit de parité paire est ajouté : +
+* Le système compte le nombre de caractères '1' présents entre le SOF et la fin du Payload. +
+* Si ce nombre est impair, le bit de parité est fixé à `1` ; s'il est pair, il est fixé à `0`. +
+* En cas d'incohérence à la réception, l'utilisateur est alerté d'un risque de corruption de données via un message d'erreur explicite dans l'interface client.
+
+== 6. Protocoles d'échanges
+
+Les protocoles suivants régissent le comportement des programmes Client, Serveur et Admin pour assurer la stabilité et l'intégrité du réseau.
+
+=== 6.1. Protocole d'initialisation
+
+1. **Initialisation des serveurs** : Chaque serveur charge son identifiant et sa configuration locale. L'Admin lance les processus et autorise les échanges.
+2. **Découverte topologique** : Chaque serveur émet à ses voisins directs un message `HELLO_DISCOVERY` (27) partageant **l'intégralité de sa topologie connue** (serveurs et clients). À la réception d'un message 27, le serveur met à jour sa table. Si une route nouvelle ou plus courte est identifiée, il propage l'information à ses autres voisins.
+3. **Connexion d'un Client (Handshake)** : À son lancement, un client ouvre une socket vers un serveur et demande un identifiant en envoyant un message `IS_ALIVE` (1) avec le payload `REQ_ID`. 
+4. **Attribution** : Le serveur calcule le premier ID libre (limité à 4 par serveur). Il le transmet au client via un `IS_ALIVE` (payload `ID:xxx`), puis annonce ce nouveau client au reste du réseau en diffusant un message `NEW_CLIENT` (25). En cas de saturation, le serveur envoie un `DEAD_CLIENT` (24) avec le payload `FULL` et ferme la connexion.
+
+=== 6.2. Protocole de transfert et de routing
+
+Ce protocole distingue le rôle de "passerelle d'entrée" et celui de "relais intermédiaire".
+
+1. **Émission** : Le Client encapsule les DU compressées dans la trame binaire et l'envoie à son serveur de rattachement.
+2. **Analyse (serveur)** : Le serveur valide la parité, puis lit l'**ID Dest** (bits 24 à 31) :
+    * **Destination locale** : Si le client est connecté à ce serveur, il livre via `DISTRIBUTE_MSG` (20).
+    * **Destination distante** : Il identifie le prochain saut (*Next Hop*) dans sa table et transmet via `ROUTE_FRAME` (21).
+    * **Rôle de Relais** : Si le serveur reçoit un `ROUTE_FRAME` (21), il répète l'analyse. S'il doit retransmettre, il vérifie que le destinataire n'est pas l'émetteur de la trame (**prévention de boucle**).
+3. **Accusé de réception (ACK)** : Si la trame d'origine est un `SEND_MESSAGE` (0) et que le serveur a réussi à la distribuer localement ou à trouver une route valide pour la relayer, il génère immédiatement un `MSG_ACK` (29) qu'il renvoie au client émetteur.
+4. **Erreur** : Si le destinataire est inconnu ou injoignable, le routage échoue et le serveur génère un message `UNKNOWN_DST` (23) pour l'émetteur.
+
+=== 6.3. Protocole de monitoring (Keepalive)
+
+1. **Vérification active** : Toutes les $T$ secondes, le serveur interroge ses voisins directs (clients et serveurs) via `ASK_ALIVE` (22).
+2. **Réponse** : Le nœud interrogé doit répondre par `IS_ALIVE` (1) avant un timeout $T_{out}$.
+3. **Détection de panne** : Si $T_{out}$ est atteint ou si la socket TCP est rompue, le nœud est marqué comme "mort".
+4. **Mise à jour et Résilience (Split-Horizon / Sauvetage)** : Le serveur diffuse un message `DEAD_CLIENT` (24) ou `DEAD_SERVER` (28) en broadcast. À la réception de ce message, un serveur vérifie si l'alerte provient de son *prochain saut actuel* (Next-Hop) pour ce nœud :
+    * **Si OUI (Split-Horizon)** : L'alerte est légitime. Il invalide la route et propage la mort en cascade.
+    * **Si NON (Route de Sauvetage)** : Le serveur ignore l'alerte de mort et répond à l'émetteur avec un message `NEW_CLIENT` (25) pour lui proposer son propre chemin alternatif (qui est toujours actif).
+
+=== 6.4. Gestion des liens
+
+Si l'Admin modifie un lien via `LINK_UPDATE` (26), le serveur concerné réinitialise ses routes locales et force une nouvelle phase de découverte globale via le message `HELLO_DISCOVERY` (27).
+
+== 7. Algorithmie (Pseudo-code)
+
+Cette section détaille la logique algorithmique des composants critiques du système.
+
+=== 7.1. Gestion et routage d'une trame (serveur)
+
+Cet algorithme décrit la boucle de réception d'un serveur lorsqu'il reçoit un flux binaire sur une socket.
+
+[source, pseudocode]
+----
+ALGORITHME ReceptionEtRoutage
+Entrée : Flux_Binaire (Socket), ID_Emetteur_Trame
+
+DEBUT
+    TANT QUE (Serveur est actif) FAIRE
+        LIRE les 8 premiers bits
+        SI (bits == "01111110") ALORS // SOF détecté
+            LIRE Type (8 bits), ID_Source (8 bits), ID_Dest (8 bits), Len_Payload (16 bits)
+            
+            LIRE Payload (selon Len_Payload), Bit_Parite (1 bit), EOF (8 bits)
+            
+            SI (CalculerParite(Ensemble_Trame) != Bit_Parite) ALORS
+                LOG "Attention : Trame corrompue"
+            FIN SI
+
+            Est_Livre_Ou_Route = FAUX
+            SI (ID_Dest correspond à un Client Local) ALORS
+                Appeler DistribuerMessage(ID_Dest, Payload)
+                Est_Livre_Ou_Route = VRAI
+            SINON
+                Prochain_Saut = RechercherNextHop(ID_Dest)
+                SI (Prochain_Saut existe ET Prochain_Saut != ID_Emetteur_Trame) ALORS
+                    Envoyer Trame intacte vers Prochain_Saut (Message 21)
+                    Est_Livre_Ou_Route = VRAI
+                SINON
+                    Envoyer UNKNOWN_DST (Message 23) à ID_Source
+                FIN SI
+            FIN SI
+            
+            SI (Est_Livre_Ou_Route ET Type == SEND_MESSAGE) ALORS
+                Envoyer MSG_ACK (29) à ID_Source
+            FIN SI
+        FIN SI
+    FIN TANT QUE
+FIN
+----
+
+=== 7.2. Création dynamique d'un client
+
+[source, pseudocode]
+----
+ALGORITHME CreationClient
+Entrée : Requête IS_ALIVE("REQ_ID") depuis une nouvelle Socket_Client
+
+DEBUT
+    CId_Libre = TrouverPremierIDClientLibre(1 à 4)
+    SI (CId_Libre existe) ALORS
+        ID_Nouveau_Client = EncoderID(Mon_ID_Serveur, CId_Libre)
+        Ajouter ID_Nouveau_Client aux connexions locales
+        Mettre à jour Table_Routage (Cout = 0 pour ce client)
+        
+        Envoyer IS_ALIVE("ID:" + ID_Nouveau_Client) sur Socket_Client
+        
+        Generer Trame NEW_CLIENT (Message 25, Payload=ID_Nouveau_Client)
+        Diffuser Trame à tous les serveurs voisins (BROADCAST)
+        LOG "Client " + ID_Nouveau_Client + " accepté et propagé."
+    SINON
+        Envoyer DEAD_CLIENT("FULL") sur Socket_Client
+        Fermer Socket_Client
+        LOG "Erreur : Capacité maximale de 4 clients atteinte."
+    FIN SI
+FIN
+----
+
+=== 7.3. Arrêt de fonctionnement d'un client
+
+[source, pseudocode]
+----
+ALGORITHME ArretClient
+Entrée : ID_Client_A_Arreter
+
+DEBUT
+    Rechercher ID_Client_A_Arreter dans connexions locales
+    SI (Trouvé) ALORS
+        Fermer Socket_Client
+        Retirer ID_Client_A_Arreter des connexions locales
+        Invalider les routes passant par ID_Client_A_Arreter dans Table_Routage
+        
+        // Information du réseau
+        Generer Trame DEAD_CLIENT (Message 24, Payload=ID_Client_A_Arreter)
+        Diffuser Trame à tous les serveurs voisins (BROADCAST)
+        LOG "Client " + ID_Client_A_Arreter + " déconnecté."
+    FIN SI
+FIN
+----
+
+=== 7.4. Modification de la table de routage
+
+Cet algorithme est déclenché à la réception d'un message de topologie (24, 25, 26, 27 ou 28).
+
+[source, pseudocode]
+----
+ALGORITHME MiseAJourTableRoutage
+Entrée : Message_Topologie, ID_Emetteur
+
+DEBUT
+    Selon Type_Message FAIRE
+        CAS NEW_CLIENT (ou HELLO_DISCOVERY) :
+            ID_Nouveau = Extraire ID du payload
+            SI (ID_Nouveau != Mon_ID_Serveur) ALORS
+                MiseAJourReussie = MettreAJourRoute(ID_Nouveau, Next_Hop = ID_Emetteur, Cout = Distance + 1)
+                SI (MiseAJourReussie) ALORS
+                    Propager modification aux autres voisins
+                FIN SI
+            FIN SI
+            
+        CAS DEAD_CLIENT / DEAD_SERVER :
+            ID_Mort = Extraire ID du payload
+            SI (ID_Mort == Mon_ID_Serveur) ALORS Quitter
+            
+            Prochain_Saut_Actuel = RechercherNextHop(ID_Mort)
+            
+            SI (Prochain_Saut_Actuel == ID_Emetteur) ALORS
+                Invalider toutes les routes passant par ID_Mort
+                Propager l'invalidation aux autres voisins
+                
+            SINON SI (Prochain_Saut_Actuel existe ET Prochain_Saut_Actuel != ID_Emetteur) ALORS
+                Envoyer Trame de Sauvetage NEW_CLIENT(ID_Mort) à ID_Emetteur
+            FIN SI
+            
+        CAS LINK_UPDATE :
+            Envoyer HELLO_DISCOVERY(Toute_La_Table_Serveurs_Et_Clients) aux voisins directs
+    FIN SELON
+FIN
+----
+

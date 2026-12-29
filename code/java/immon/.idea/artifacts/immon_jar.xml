@@ -1,0 +1,8 @@
+<component name="ArtifactManager">
+  <artifact type="jar" name="immon:jar">
+    <output-path>$PROJECT_DIR$/out/artifacts/immon_jar</output-path>
+    <root id="archive" name="immon.jar">
+      <element id="module-output" name="immon" />
+    </root>
+  </artifact>
+</component>
